@@ -73,7 +73,7 @@ public abstract class CreeperExplosionRecoveryMixin {
 						.withOptionalParameter(LootContextParams.BLOCK_ENTITY, blockEntity)
 						.withOptionalParameter(LootContextParams.THIS_ENTITY, explosion.getDirectSourceEntity());
 
-				state.spawnAfterBreak(level, pos, tool, dropExperience);
+				state.spawnAfterBreak(level, pos, tool, dropExperience, explosion.getDirectSourceEntity());
 				state.getDrops(params).forEach(stack -> drops.accept(stack, pos));
 			}
 

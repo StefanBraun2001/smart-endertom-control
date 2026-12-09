@@ -185,10 +185,16 @@ public final class SmartEndertomConfig {
 
 		/** Master switch for all Enderman block-griefing tuning below - see docs/GUIDE.md. */
 		public boolean endermanBlockChange = false;
-		/** Chance per tick an Enderman successfully picks up a carriable block. Vanilla default is much higher. */
-		public double endermanPickupChance = 0.05;
-		/** Chance per tick a block-carrying Enderman successfully places its block. Vanilla default is much higher. */
-		public double endermanPlaceChance = 0.0005;
+		/** Chance an Enderman picks up a carriable block, rolled every 2 ticks (goal check). Vanilla: 0.1 (1 in 20 per tick). Default is 5x rarer than vanilla. */
+		public double endermanPickupChance = 0.02;
+		/** Chance a block-carrying Enderman places its block, rolled every 2 ticks (goal check). Vanilla: 0.001 (1 in 2000 per tick). Default is 10x vanilla. */
+		public double endermanPlaceChance = 0.01;
+		/**
+		 * Vanilla deletes a carried plant the Enderman tries to put down on ground it cannot survive on
+		 * (the block turns to air and the Enderman's hands are emptied). While true (and endermanBlockChange
+		 * is on), the Enderman keeps the block until it finds a valid spot.
+		 */
+		public boolean endermanKeepUnplaceableBlocks = true;
 		/** Master switch for the second, per-block pickup roll below - see docs/GUIDE.md. */
 		public boolean gateProblematicBlocks = false;
 		/** Fallback chance used by any problematic=true entry below that doesn't set its own chance. */
@@ -333,6 +339,7 @@ public final class SmartEndertomConfig {
 			copy.endermanBlockChange = this.endermanBlockChange;
 			copy.endermanPickupChance = this.endermanPickupChance;
 			copy.endermanPlaceChance = this.endermanPlaceChance;
+			copy.endermanKeepUnplaceableBlocks = this.endermanKeepUnplaceableBlocks;
 			copy.gateProblematicBlocks = this.gateProblematicBlocks;
 			copy.problematicBlockChance = this.problematicBlockChance;
 			copy.holdableBlocks = new ArrayList<>(this.holdableBlocks);

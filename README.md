@@ -1,6 +1,6 @@
 # Smart Endertom Control
 
-Server-side-only Fabric mod for MC 26.3 with three independent QoL pieces:
+Server-side-only Fabric mod for MC 26.4 with three independent QoL pieces:
 
 - **Phantom tuning** - replaces vanilla's Phantom ("insomnia") spawner with
   a fully tunable version: custom eligibility threshold, per-eligible-night
@@ -8,10 +8,12 @@ Server-side-only Fabric mod for MC 26.3 with three independent QoL pieces:
   or a hard success-chance ceiling), falling back to plain, uncapped
   vanilla behavior once the configured tiers run out. Optionally also
   restricts who a spawned Phantom is willing to attack.
-- **Enderman tuning** - independent chance multipliers for how often an
-  Enderman picks up and places blocks, plus a second, harder roll for a
-  configurable list of "problematic" blocks (cactus and the like) so
-  Endermen steal fewer blocks they'll struggle to put back.
+- **Enderman tuning** - independent chances for how often an
+  Enderman picks up and places blocks (by default picking up is rarer and
+  placing back down much more common than in vanilla), plus a second, harder
+  roll for a configurable list of "problematic" blocks (cactus and the like)
+  so Endermen steal fewer blocks they'll struggle to put back. Also keeps
+  Endermen from deleting plants - see the vanilla note below.
 - **Creeper explosion block recovery** - configured blocks always drop
   their normal item, or drop as themselves (as if Silk Touch mined),
   when a Creeper explosion destroys them - no more filling holes with
@@ -24,7 +26,7 @@ All four pieces are off by default and fully independent. See
 [the guide](https://github.com/StefanBraun2001/smart-endertom-control/blob/master/docs/GUIDE.md)
 for the full field reference.
 
-Current build: **A0.6**, **MC 26.3 only**. Older MC 26.2 builds stay published
+Current build: **A0.7**, **MC 26.4 only**. Older MC 26.3 and 26.2 builds stay published
 on the [Releases](https://github.com/StefanBraun2001/smart-endertom-control/releases)
 page for anyone still on that version. Source:
 [github.com/StefanBraun2001/smart-endertom-control](https://github.com/StefanBraun2001/smart-endertom-control).
@@ -62,14 +64,28 @@ for all three.
 Full config reference, worked examples, and troubleshooting:
 **[docs/GUIDE.md](https://github.com/StefanBraun2001/smart-endertom-control/blob/master/docs/GUIDE.md)**.
 
+## Vanilla quirk: Endermen can delete plants
+
+While testing the Enderman tuning, this came up: in vanilla, when an Enderman
+tries to put a carried plant (flower, mushroom, fungus, root, ...) down on
+ground it cannot survive on, the plant is **silently deleted** and the Enderman
+ends up with empty hands. It is not caused by this mod - the same code is in
+vanilla 26.1.2, 26.2, 26.3 and 26.4 - but it can feel unexpected, and it may
+well be unintended. Vanilla just almost never shows it, because Endermen put
+blocks down so rarely. With the placing tuned up it becomes much easier to
+notice.
+
+The option `endermanKeepUnplaceableBlocks` (default `true`, only active while
+`endermanBlockChange` is on) makes the Enderman keep the plant until it finds
+a spot where it can survive. Set it to `false` for exact vanilla behavior.
 ## Building from source
 
 ```
-cd 26.3
+cd 26.4
 ./gradlew build
 ```
 
-Built jar lands in `26.3/build/libs/`. Needs JDK 25.
+Built jar lands in `26.4/build/libs/`. Needs JDK 25.
 
 ## AI disclosure
 

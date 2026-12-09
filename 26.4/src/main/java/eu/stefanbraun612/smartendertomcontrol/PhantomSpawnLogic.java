@@ -6,7 +6,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.ServerStatsCounter;
 import net.minecraft.stats.Stats;
-import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -87,7 +86,7 @@ public final class PhantomSpawnLogic {
 			boolean debug = config.logToConsole || config.logToChat;
 
 			ServerStatsCounter stats = player.getStats();
-			int timeSinceRest = Mth.clamp(
+			int timeSinceRest = Math.clamp(
 					(int) stats.getValue(Stats.CUSTOM.get(Stats.TIME_SINCE_REST)), 1, Integer.MAX_VALUE);
 			if (timeSinceRest <= threshold) {
 				if (debug) {

@@ -121,8 +121,9 @@ Global file, created with defaults on first run:
   "useSuccessCeiling": false,
   "successCeiling": 0.5,
   "endermanBlockChange": false,
-  "endermanPickupChance": 0.05,
-  "endermanPlaceChance": 0.0005,
+  "endermanPickupChance": 0.02,
+  "endermanPlaceChance": 0.01,
+  "endermanKeepUnplaceableBlocks": true,
   "gateProblematicBlocks": false,
   "problematicBlockChance": 0.4,
   "holdableBlocks": [
@@ -178,7 +179,7 @@ does.)
   **`successCeiling`** (all default `false`/`3`/`false`/`0.5`): flat
   overrides on top of the tier system - see "Flat overrides" below.
 - **`endermanBlockChange`**, `endermanPickupChance`/`endermanPlaceChance`,
-  `gateProblematicBlocks`/`problematicBlockChance`, and `holdableBlocks`
+  `endermanKeepUnplaceableBlocks`, `gateProblematicBlocks`/`problematicBlockChance`, and `holdableBlocks`
   (all default `false`/vanilla-matching values): Enderman block-griefing
   tuning, entirely independent of everything Phantom-related above - see
   "Enderman tuning" below.
@@ -261,10 +262,12 @@ either, both, or neither alongside the tiers.
 
 ## Enderman tuning
 
-Vanilla Endermen re-roll, once per tick each, whether they want to pick up
-a nearby carriable block (chance `1/20` when eligible, gated behind the
-`mobGriefing` gamerule) and, if already carrying one, whether they want to
-place it back down (chance `1/2000`). This mod can replace both rolls with
+Vanilla Endermen roll, every 2 ticks (that is how often mob goals are
+checked), whether they want to pick up a nearby carriable block (chance
+`1/10` per roll when eligible, gated behind the `mobGriefing` gamerule)
+and, if already carrying one, whether they want to place it back down
+(chance `1/1000` per roll). Per tick that works out to `1/20` and
+`1/2000`. This mod can replace both rolls with
 configured values, and add a second, independent roll specifically for
 blocks flagged "problematic" - ones that generate in few places, so an
 Enderman that grabs one is unlikely to find anywhere sensible to put it
@@ -274,13 +277,24 @@ back, and effectively steals it.
   `false`, Enderman pickup/place behavior is 100% unmodified vanilla,
   including which blocks it's willing to pick up (vanilla's own
   `ENDERMAN_HOLDABLE` block tag) - every field below is inert.
-- **`endermanPickupChance`** (default `0.05`, matches vanilla's own `1/20`
-  baseline) - chance per tick an eligible Enderman successfully rolls
-  "wants to pick up a block". Lower this to make Endermen grab blocks less
-  often; raise it (up to `1.0`) to make them grab more eagerly.
-- **`endermanPlaceChance`** (default `0.0005`, matches vanilla's own
-  `1/2000` baseline) - same idea for placing back down a block it's
-  already carrying.
+- **`endermanPickupChance`** (default `0.02`, 5× rarer than vanilla's `0.1`) -
+  chance per roll (every 2 ticks) that an eligible Enderman "wants to pick
+  up a block". Lower this to make Endermen grab blocks less often; raise
+  it (up to `1.0`) to make them grab more eagerly.
+- **`endermanPlaceChance`** (default `0.01`, 10× vanilla's `0.001`) - same
+  idea for placing back down a block it's already carrying, so by default
+  Endermen put their block down about ten times sooner than in vanilla.
+- **`endermanKeepUnplaceableBlocks`** (default `true`) - vanilla quirk fix.
+  In vanilla, when an Enderman tries to put a plant (flower, mushroom,
+  fungus, root, ...) down on ground it cannot survive on, the plant is
+  silently **deleted** and the Enderman's hands are emptied. This is not
+  caused by this mod (the same code is in vanilla 26.1.2 to 26.4) and may
+  well be unintended, but it rarely shows in vanilla because Endermen put
+  blocks down so seldom; with `endermanPlaceChance` raised it is easy to
+  notice. With this on,
+  the Enderman keeps the plant and tries another spot later. Only active
+  while `endermanBlockChange` is `true`; set to `false` for exact vanilla
+  behavior. Existing config files without this field get `true`.
 - **`holdableBlocks`** - the full list of blocks an Enderman is willing to
   pick up **while `endermanBlockChange=true`**. This *replaces* vanilla's
   `ENDERMAN_HOLDABLE` tag entirely rather than layering on top of it -
@@ -323,7 +337,7 @@ back, and effectively steals it.
 
 Because the pickup roll and the problematic roll are independent, a
 problematic block using the shared 40% default is roughly 2.5× less
-likely per tick to be grabbed than a normal one, on top of whatever
+likely per roll to be grabbed than a normal one, on top of whatever
 `endermanPickupChance` you've set.
 
 **Defaults out of the box**: Cactus, Crimson Roots, Warped Roots, Crimson
