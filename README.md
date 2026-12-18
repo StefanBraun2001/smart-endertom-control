@@ -26,7 +26,7 @@ All four pieces are off by default and fully independent. See
 [the guide](https://github.com/StefanBraun2001/smart-endertom-control/blob/master/docs/GUIDE.md)
 for the full field reference.
 
-Current build: **A0.7**, **MC 26.4 only**. Older MC 26.3 and 26.2 builds stay published
+Current build: **0.7.0** (alpha, SemVer from now on; same features as A0.7), **MC 26.4 and 26.4.1 only**. Older MC 26.3 and 26.2 builds stay published
 on the [Releases](https://github.com/StefanBraun2001/smart-endertom-control/releases)
 page for anyone still on that version. Source:
 [github.com/StefanBraun2001/smart-endertom-control](https://github.com/StefanBraun2001/smart-endertom-control).
