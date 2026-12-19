@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Endertom Control - Config Editor</title>
+<style>
+	:root { color-scheme: dark; --bg:#1e1f22; --panel:#2b2d31; --line:#3f4147; --text:#e3e5e8; --dim:#9aa0a8; --accent:#5fb35f; }
+	* { box-sizing: border-box; }
+	body { margin:0; font:15px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+	header { padding:14px 20px; background:var(--panel); border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+	header h1 { font-size:18px; margin:0 12px 0 0; }
+	button { font:inherit; color:var(--text); background:#3a3d44; border:1px solid var(--line); border-radius:6px; padding:6px 14px; cursor:pointer; }
+	button:hover:not(:disabled) { background:#474b54; }
+	button:disabled { opacity:.45; cursor:default; }
+	button.primary { background:#3c7a3c; border-color:#4c964c; }
+	button.primary:hover:not(:disabled) { background:#489048; }
+	#status { color:var(--dim); font-size:13px; margin-left:auto; }
+	#status.err { color:#ff8a80; }
+	#status.ok { color:var(--accent); }
+	#drop { margin:40px auto; max-width:560px; padding:40px 20px; border:2px dashed var(--line); border-radius:10px; text-align:center; color:var(--dim); }
+	#drop.over { border-color:var(--accent); color:var(--text); }
+	#editor { display:none; max-width:820px; margin:0 auto; padding:0 20px 60px; }
+	nav { display:flex; gap:4px; margin:18px 0 0; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+	nav button { border-radius:6px 6px 0 0; border-bottom:none; background:transparent; }
+	nav button.active { background:var(--panel); border-color:var(--line); color:#fff; }
+	.row { display:grid; grid-template-columns: 1fr 260px 30px; gap:12px; align-items:center; padding:10px 4px; border-bottom:1px solid #2f3136; }
+	.row.wide { grid-template-columns: 1fr 30px; }
+	.row.wide .ctl { grid-column: 1 / 2; }
+	.row.hidden { display:none; }
+	.row .label { font-weight:600; }
+	.row .tip { color:var(--dim); font-size:12.5px; font-weight:400; }
+	input[type=number], input[type=text], select, textarea { width:100%; font:inherit; color:var(--text); background:#15161a; border:1px solid var(--line); border-radius:6px; padding:5px 8px; }
+	textarea { min-height:90px; resize:vertical; font-family:ui-monospace, Consolas, monospace; font-size:13px; }
+	input[type=checkbox] { width:20px; height:20px; accent-color:var(--accent); }
+	.reset { padding:2px 7px; font-size:13px; visibility:hidden; }
+	.row.changed .reset { visibility:visible; }
+	.note { color:var(--dim); font-size:12.5px; margin-top:20px; }
+	table { width:100%; border-collapse:collapse; margin-top:8px; }
+	th { text-align:left; font-size:12.5px; color:var(--dim); font-weight:600; padding:2px 6px; }
+	td { padding:3px 6px; }
+	td.c { text-align:center; width:90px; }
+	td.n { width:130px; }
+	td.x { width:34px; }
+	.small { padding:2px 9px; }
+</style>
+</head>
+<body>
+<header>
+	<h1>Smart Endertom Control - Config Editor</h1>
+	<button id="open" class="primary">Open config...</button>
+	<button id="save" disabled>Save</button>
+	<button id="saveas" disabled>Download copy</button>
+	<span id="status">No file loaded.</span>
+</header>
+
+<div id="drop">
+	Open <b>config/smartendertomcontrol.json</b> from your Minecraft folder<br>
+	(or <b>smartendertomcontrol/config.json</b> inside a world folder when the scope is per-world)<br>
+	(button above, or drop the file here).<br><br>
+	Save, then run <b>/endertomtuner reload</b> in the game (or restart) - the mod reads the file when the server starts.
+</div>
+
+<div id="editor">
+	<nav id="tabs"></nav>
+	<div id="fields"></div>
+	<p class="note">Unknown keys in the file are kept as they are. Values outside the allowed range are corrected the way the mod does it when loading. Master switches that are off leave vanilla behaviour alone, whatever the settings below them say.</p>
+</div>
+
+<script>
+"use strict";
+
+const TABS = ["General", "Phantoms", "Endermen", "Drops", "XP orbs", "Creepers"];
+
+const DEFAULT_TIERS = [
+	{ chanceCap: 0.1, maxGroupSize: 1 }, { chanceCap: 0.3, maxGroupSize: 2 },
+	{ chanceCap: 0.4, maxGroupSize: 2 }, { chanceCap: 0.5, maxGroupSize: 3 },
+];
+
+const HOLDABLE = ("dandelion open_eyeblossom poppy blue_orchid allium azure_bluet red_tulip orange_tulip white_tulip pink_tulip " +
+	"oxeye_daisy cornflower lily_of_the_valley wither_rose torchflower closed_eyeblossom golden_dandelion dirt coarse_dirt rooted_dirt " +
+	"mud muddy_mangrove_roots moss_block pale_moss_block grass_block podzol mycelium sand red_sand gravel brown_mushroom red_mushroom " +
+	"tnt cactus clay pumpkin carved_pumpkin melon crimson_fungus crimson_nylium crimson_roots warped_fungus warped_nylium warped_roots " +
+	"cactus_flower").split(" ");
+const PROBLEMATIC = new Set(["cactus", "crimson_roots", "warped_roots", "red_mushroom", "brown_mushroom", "crimson_fungus", "warped_fungus"]);
+const DEFAULT_HOLDABLE = HOLDABLE.map(n => ({ block: "minecraft:" + n, problematic: PROBLEMATIC.has(n), chance: -1 }));
+
+const DEFAULT_ALWAYS = ["minecraft:dirt_path", "minecraft:farmland"];
+const DEFAULT_SILK = ["#minecraft:dirt", "minecraft:podzol", "minecraft:grass_block", "minecraft:mycelium",
+	"minecraft:stone", "minecraft:andesite", "minecraft:diorite", "minecraft:granite"];
+
+// type: bool | enum | int | float | list | tiers | holdable
+const FIELDS = [
+	{ k: "configScope", tab: "General", type: "enum", values: ["global", "per_world"], def: "global",
+	  label: "Config scope", tip: "global = one file for every world; per_world = each world keeps its own copy. Only read from the global file." },
+	{ k: "logToConsole", tab: "General", type: "bool", def: false,
+	  label: "Log insomnia rolls to the server console", tip: "Testing aid. Spams one line per Phantom spawn attempt, so turn it off again afterwards." },
+	{ k: "logToChat", tab: "General", type: "bool", def: false,
+	  label: "Log insomnia rolls to the player's chat", tip: "Same as above, sent to the affected player." },
+
+	{ k: "thresholdTicks", tab: "Phantoms", type: "int", min: 1, def: 72000,
+	  label: "Insomnia threshold (ticks)", tip: "Time without sleep before Phantoms may spawn for a player. 72000 = vanilla (3 in-game days, 1 h real time)." },
+	{ k: "tiers", tab: "Phantoms", type: "tiers", def: DEFAULT_TIERS,
+	  label: "Night tiers", tip: "One row per night past the threshold: spawn-chance cap and group-size cap. -1 = no cap (vanilla). Past the last row vanilla applies." },
+	{ k: "useCustomGroupSize", tab: "Phantoms", type: "bool", def: false,
+	  label: "Use a flat group size", tip: "Replaces the tiers' and vanilla's group size." },
+	{ k: "maxGroupSizeC", tab: "Phantoms", type: "int", min: 1, def: 3, showIf: c => c.useCustomGroupSize,
+	  label: "Flat group size (max)", tip: "Rolled uniformly between 1 and this number." },
+	{ k: "useSuccessCeiling", tab: "Phantoms", type: "bool", def: false,
+	  label: "Use a spawn-chance ceiling", tip: "A hard cap that also applies after the last tier." },
+	{ k: "successCeiling", tab: "Phantoms", type: "float", min: 0, max: 1, def: 0.5, showIf: c => c.useSuccessCeiling,
+	  label: "Spawn-chance ceiling", tip: "0 to 1." },
+	{ k: "neutralUntilEligible", tab: "Phantoms", type: "bool", def: false,
+	  label: "Neutral until eligible", tip: "Phantoms only target players who passed the threshold themselves." },
+	{ k: "dropTargetOnceIneligible", tab: "Phantoms", type: "bool", def: false, showIf: c => c.neutralUntilEligible,
+	  label: "Drop target once ineligible", tip: "A Phantom stops attacking a player who slept in the meantime." },
+	{ k: "retaliateWhenAttacked", tab: "Phantoms", type: "bool", def: false, showIf: c => c.neutralUntilEligible,
+	  label: "Retaliate when attacked", tip: "Neutral Phantoms fight back against a player who hits them. Only affects Phantoms spawned afterwards." },
+
+	{ k: "endermanBlockChange", tab: "Endermen", type: "bool", def: false,
+	  label: "Tune Enderman block changes", tip: "Master switch for everything on this tab." },
+	{ k: "endermanPickupChance", tab: "Endermen", type: "float", min: 0, max: 1, def: 0.02, showIf: c => c.endermanBlockChange,
+	  label: "Pickup chance", tip: "Rolled every 2 ticks. Vanilla 0.1. Default is 5x rarer." },
+	{ k: "endermanPlaceChance", tab: "Endermen", type: "float", min: 0, max: 1, def: 0.01, showIf: c => c.endermanBlockChange,
+	  label: "Place chance", tip: "Rolled every 2 ticks. Vanilla 0.001. Default is 10x vanilla." },
+	{ k: "endermanKeepUnplaceableBlocks", tab: "Endermen", type: "bool", def: true, showIf: c => c.endermanBlockChange,
+	  label: "Keep blocks that cannot be placed", tip: "Vanilla deletes a carried plant put down where it cannot survive. On = the Enderman keeps it until it finds a valid spot." },
+	{ k: "gateProblematicBlocks", tab: "Endermen", type: "bool", def: false, showIf: c => c.endermanBlockChange,
+	  label: "Second roll for 'problematic' blocks", tip: "Blocks flagged problematic in the table below must also pass a second pickup roll." },
+	{ k: "problematicBlockChance", tab: "Endermen", type: "float", min: 0, max: 1, def: 0.4, showIf: c => c.endermanBlockChange && c.gateProblematicBlocks,
+	  label: "Problematic block chance", tip: "Fallback for table rows whose own chance is -1." },
+	{ k: "holdableBlocks", tab: "Endermen", type: "holdable", def: DEFAULT_HOLDABLE, showIf: c => c.endermanBlockChange,
+	  label: "Blocks an Enderman may pick up", tip: "Replaces vanilla's list while the master switch is on. Chance: -1 = use the fallback above, otherwise 0 to 1." },
+
+	{ k: "huskDropsSand", tab: "Drops", type: "bool", def: false,
+	  label: "Husks drop sand", tip: "0 to 2 sand per kill plus a vanilla-style Looting bonus: round(level x a random 0-1), up to 5 with Looting III. Respects the doMobLoot gamerule." },
+	{ k: "parchedDropsSand", tab: "Drops", type: "bool", def: false,
+	  label: "Parched drop sand", tip: "Same rule as Husks." },
+
+	{ k: "modifyXpOrbCollection", tab: "XP orbs", type: "bool", def: false,
+	  label: "Tune XP orb collection", tip: "Master switch for the rate below." },
+	{ k: "xpOrbCollectionRate", tab: "XP orbs", type: "int", min: -1, max: 20, def: 10, showIf: c => c.modifyXpOrbCollection,
+	  label: "Pickups per second", tip: "10 = vanilla, 20 = the most with a pause, -1 = no limit (whole stacks at once, like Bedrock). 0 becomes 1." },
+
+	{ k: "creeperBlockRecovery", tab: "Creepers", type: "bool", def: false,
+	  label: "Creeper block recovery", tip: "Master switch for the two lists below." },
+	{ k: "creeperRecoveryAppliesToCharged", tab: "Creepers", type: "bool", def: true, showIf: c => c.creeperBlockRecovery,
+	  label: "Also for charged Creepers", tip: "Off = a charged Creeper keeps its full vanilla crater." },
+	{ k: "creeperAlwaysDrop", tab: "Creepers", type: "list", def: DEFAULT_ALWAYS, showIf: c => c.creeperBlockRecovery,
+	  label: "Always drop the normal item", tip: "One block ID or #tag per line. Skips vanilla's distance decay." },
+	{ k: "creeperSilkTouchDrop", tab: "Creepers", type: "list", def: DEFAULT_SILK, showIf: c => c.creeperBlockRecovery,
+	  label: "Drop as the block itself", tip: "One block ID or #tag per line, as if mined with Silk Touch. Wins over the list above." },
+];
+
+const $ = id => document.getElementById(id);
+let cfg = null;
+let fileHandle = null;
+let fileName = "smartendertomcontrol.json";
+let activeTab = TABS[0];
+
+function status(msg, cls) { const s = $("status"); s.textContent = msg; s.className = cls || ""; }
+function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+function copy(v) { return JSON.parse(JSON.stringify(v)); }
+function num(v, d) { return typeof v === "number" && isFinite(v) ? v : d; }
+
+function clean(f, v) {
+	switch (f.type) {
+		case "bool": return typeof v === "boolean" ? v : f.def;
+		case "enum": return typeof v === "string" && f.values.some(x => x.toLowerCase() === v.toLowerCase()) ? f.values.find(x => x.toLowerCase() === v.toLowerCase()) : f.def;
+		case "int":
+		case "float": {
+			let n = num(v, f.def);
+			if (f.type === "int") n = Math.round(n);
+			if (f.k === "xpOrbCollectionRate" && n === 0) n = 1;
+			if (f.min !== undefined) n = Math.max(f.min, n);
+			if (f.max !== undefined) n = Math.min(f.max, n);
+			return n;
+		}
+		case "list": return Array.isArray(v) ? v.filter(x => typeof x === "string") : copy(f.def);
+		case "tiers": return Array.isArray(v) ? v.filter(t => t && typeof t === "object").map(t => ({
+			chanceCap: cap(num(t.chanceCap, -1)), maxGroupSize: Math.max(-1, Math.round(num(t.maxGroupSize, -1))) || -1 })) : copy(f.def);
+		case "holdable": return Array.isArray(v) ? v.filter(e => e && typeof e.block === "string").map(e => ({
+			block: e.block, problematic: e.problematic === true, chance: cap(num(e.chance, -1)) })) : copy(f.def);
+	}
+}
+function cap(n) { return n < 0 ? -1 : Math.min(1, n); }
+
+function load(text, name) {
+	let parsed;
+	try { parsed = JSON.parse(text); } catch (e) { status("Not valid JSON: " + e.message, "err"); return; }
+	if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) { status("Not a config object.", "err"); return; }
+	cfg = parsed;
+	for (const f of FIELDS) cfg[f.k] = clean(f, cfg[f.k]);
+	fileName = name || fileName;
+	$("drop").style.display = "none";
+	$("editor").style.display = "block";
+	$("save").disabled = !fileHandle;
+	$("saveas").disabled = false;
+	status("Loaded " + fileName + (fileHandle ? "" : " (this browser cannot save in place - use Download copy)"), "ok");
+	render();
+}
+
+function render() {
+	const tabs = $("tabs");
+	tabs.replaceChildren();
+	for (const t of TABS) {
+		const b = document.createElement("button");
+		b.textContent = t;
+		if (t === activeTab) b.className = "active";
+		b.onclick = () => { activeTab = t; render(); };
+		tabs.append(b);
+	}
+	const box = $("fields");
+	box.replaceChildren();
+	for (const f of FIELDS.filter(x => x.tab === activeTab)) box.append(row(f));
+}
+
+function row(f) {
+	const r = document.createElement("div");
+	r.className = "row" + (f.type === "tiers" || f.type === "holdable" ? " wide" : "");
+	r.dataset.k = f.k;
+
+	const lab = document.createElement("div");
+	lab.className = "label";
+	lab.textContent = f.label;
+	const tip = document.createElement("div");
+	tip.className = "tip";
+	tip.textContent = f.tip;
+	lab.append(tip);
+
+	const ctl = control(f);
+	ctl.classList.add("ctl");
+
+	const rs = document.createElement("button");
+	rs.className = "reset";
+	rs.textContent = "↺";
+	rs.title = "Reset to default";
+	rs.onclick = () => { cfg[f.k] = copy(f.def); render(); };
+
+	if (f.type === "tiers" || f.type === "holdable") { lab.append(ctl); r.append(lab, rs); }
+	else r.append(lab, ctl, rs);
+	refreshRow(f, r);
+	return r;
+}
+
+function cellInput(value, opts, onchange) {
+	const el = document.createElement("input");
+	el.type = opts.type || "number";
+	if (el.type === "number") { el.step = opts.step || "any"; if (opts.min !== undefined) el.min = opts.min; if (opts.max !== undefined) el.max = opts.max; }
+	if (el.type === "checkbox") el.checked = value; else el.value = value;
+	el.onchange = () => onchange(el);
+	return el;
+}
+
+function tableControl(f, cols, makeRow, blank) {
+	const wrap = document.createElement("div");
+	const t = document.createElement("table");
+	const head = t.createTHead().insertRow();
+	for (const c of cols) { const th = document.createElement("th"); th.textContent = c; head.append(th); }
+	const body = t.createTBody();
+	cfg[f.k].forEach((item, i) => {
+		const tr = body.insertRow();
+		makeRow(item, tr, i);
+		const x = tr.insertCell();
+		x.className = "x";
+		const del = document.createElement("button");
+		del.className = "small";
+		del.textContent = "✕";
+		del.title = "Remove row";
+		del.onclick = () => { cfg[f.k].splice(i, 1); render(); };
+		x.append(del);
+	});
+	wrap.append(t);
+	const add = document.createElement("button");
+	add.textContent = "+ Add row";
+	add.style.marginTop = "8px";
+	add.onclick = () => { cfg[f.k].push(blank()); render(); };
+	wrap.append(add);
+	return wrap;
+}
+
+function control(f) {
+	let el;
+	const set = v => { cfg[f.k] = v; refreshAll(); };
+	switch (f.type) {
+		case "bool":
+			el = document.createElement("input");
+			el.type = "checkbox";
+			el.checked = cfg[f.k];
+			el.onchange = () => set(el.checked);
+			break;
+		case "enum":
+			el = document.createElement("select");
+			for (const v of f.values) { const o = document.createElement("option"); o.value = o.textContent = v; el.append(o); }
+			el.value = cfg[f.k];
+			el.onchange = () => set(el.value);
+			break;
+		case "int":
+		case "float":
+			el = document.createElement("input");
+			el.type = "number";
+			el.step = f.type === "int" ? "1" : "any";
+			if (f.min !== undefined) el.min = f.min;
+			if (f.max !== undefined) el.max = f.max;
+			el.value = cfg[f.k];
+			el.onchange = () => { const v = clean(f, parseFloat(el.value)); el.value = v; set(v); };
+			break;
+		case "list":
+			el = document.createElement("textarea");
+			el.value = cfg[f.k].join("\n");
+			el.onchange = () => set(el.value.split("\n").map(s => s.trim()).filter(Boolean));
+			break;
+		case "tiers":
+			el = tableControl(f, ["Night", "Spawn-chance cap (0-1, -1 = none)", "Group-size cap (-1 = vanilla)", ""], (t, tr, i) => {
+				tr.insertCell().textContent = (i + 1) + ". night";
+				tr.insertCell().append(cellInput(t.chanceCap, { min: -1, max: 1 }, e => { t.chanceCap = cap(num(parseFloat(e.value), -1)); e.value = t.chanceCap; refreshAll(); }));
+				tr.insertCell().append(cellInput(t.maxGroupSize, { min: -1, step: "1" }, e => { t.maxGroupSize = Math.max(-1, Math.round(num(parseFloat(e.value), -1))) || -1; e.value = t.maxGroupSize; refreshAll(); }));
+			}, () => ({ chanceCap: -1, maxGroupSize: -1 }));
+			break;
+		case "holdable":
+			el = tableControl(f, ["Block ID", "Problematic", "Chance (-1 = fallback)", ""], (e0, tr) => {
+				tr.insertCell().append(cellInput(e0.block, { type: "text" }, e => { e0.block = e.value.trim(); refreshAll(); }));
+				const c1 = tr.insertCell(); c1.className = "c";
+				c1.append(cellInput(e0.problematic, { type: "checkbox" }, e => { e0.problematic = e.checked; refreshAll(); }));
+				const c2 = tr.insertCell(); c2.className = "n";
+				c2.append(cellInput(e0.chance, { min: -1, max: 1 }, e => { e0.chance = cap(num(parseFloat(e.value), -1)); e.value = e0.chance; refreshAll(); }));
+			}, () => ({ block: "minecraft:", problematic: false, chance: -1 }));
+			break;
+	}
+	return el;
+}
+
+function refreshRow(f, r) {
+	r.classList.toggle("hidden", !!f.showIf && !f.showIf(cfg));
+	r.classList.toggle("changed", !same(cfg[f.k], f.def));
+}
+
+function refreshAll() {
+	for (const r of document.querySelectorAll(".row")) refreshRow(FIELDS.find(x => x.k === r.dataset.k), r);
+}
+
+function output() {
+	const out = copy(cfg);
+	out.holdableBlocks = out.holdableBlocks.filter(e => e.block);
+	return JSON.stringify(out, null, 2) + "\n";
+}
+
+async function openPicker() {
+	if (window.showOpenFilePicker) {
+		try {
+			const [h] = await showOpenFilePicker({ types: [{ description: "JSON", accept: { "application/json": [".json"] } }] });
+			fileHandle = h;
+			load(await (await h.getFile()).text(), h.name);
+		} catch (e) { if (e.name !== "AbortError") status("Could not open: " + e.message, "err"); }
+	} else {
+		const i = document.createElement("input");
+		i.type = "file";
+		i.accept = ".json,application/json";
+		i.onchange = async () => { if (i.files[0]) { fileHandle = null; load(await i.files[0].text(), i.files[0].name); } };
+		i.click();
+	}
+}
+
+async function save() {
+	if (!fileHandle) return;
+	try {
+		const w = await fileHandle.createWritable();
+		await w.write(output());
+		await w.close();
+		status("Saved " + fileName + " at " + new Date().toLocaleTimeString(), "ok");
+	} catch (e) { status("Could not save: " + e.message, "err"); }
+}
+
+function download() {
+	const a = document.createElement("a");
+	a.href = URL.createObjectURL(new Blob([output()], { type: "application/json" }));
+	a.download = fileName;
+	a.click();
+	URL.revokeObjectURL(a.href);
+	status("Downloaded " + fileName + " - copy it over the original config file", "ok");
+}
+
+$("open").onclick = openPicker;
+$("save").onclick = save;
+$("saveas").onclick = download;
+
+const drop = $("drop");
+for (const ev of ["dragenter", "dragover"]) document.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); });
+for (const ev of ["dragleave", "drop"]) document.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); });
+document.addEventListener("drop", async e => {
+	const item = e.dataTransfer.items && e.dataTransfer.items[0];
+	fileHandle = null;
+	if (item && item.getAsFileSystemHandle) {
+		try { const h = await item.getAsFileSystemHandle(); if (h && h.kind === "file") { fileHandle = h; load(await (await h.getFile()).text(), h.name); return; } } catch (_) { fileHandle = null; }
+	}
+	const f = e.dataTransfer.files[0];
+	if (f) load(await f.text(), f.name);
+});
+</script>
+</body>
+</html>

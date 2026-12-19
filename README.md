@@ -1,6 +1,6 @@
 # Smart Endertom Control
 
-Server-side-only Fabric mod for MC 26.4 with three independent QoL pieces:
+Server-side-only Fabric mod for MC 26.4 with five independent QoL pieces:
 
 - **Phantom tuning** - replaces vanilla's Phantom ("insomnia") spawner with
   a fully tunable version: custom eligibility threshold, per-eligible-night
@@ -21,12 +21,17 @@ Server-side-only Fabric mod for MC 26.4 with three independent QoL pieces:
 - **XP orb collection** - raise or remove the limit of 10 XP orb pickups
   per second (Java); Bedrock collects all at once. Maximum with a pause is 20 per
   second; above that only `-1` (no limit) works.
+- **Sand drops** - two switches (`huskDropsSand`, `parchedDropsSand`) that
+  make Husks and Parched drop 0-2 sand plus a vanilla-style Looting
+  bonus (up to 5 with Looting III).
 
-All four pieces are off by default and fully independent. See
+All five pieces are off by default and fully independent. See
 [the guide](https://github.com/StefanBraun2001/smart-endertom-control/blob/master/docs/GUIDE.md)
-for the full field reference.
+for the full field reference, or edit the config in a browser with
+[tools/config-editor.html](https://github.com/StefanBraun2001/smart-endertom-control/blob/master/tools/config-editor.html)
+(download it, open it, load the config file).
 
-Current build: **0.7.0** (alpha, SemVer from now on; same features as A0.7), **MC 26.4 and 26.4.1 only**. Older MC 26.3 and 26.2 builds stay published
+Current build: **0.8.0** (alpha; adds optional Husk/Parched sand drops and an HTML config editor), **MC 26.4 and 26.4.1 only**. Older MC 26.3 and 26.2 builds stay published
 on the [Releases](https://github.com/StefanBraun2001/smart-endertom-control/releases)
 page for anyone still on that version. Source:
 [github.com/StefanBraun2001/smart-endertom-control](https://github.com/StefanBraun2001/smart-endertom-control).

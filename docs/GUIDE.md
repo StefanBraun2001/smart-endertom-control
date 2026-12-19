@@ -133,6 +133,8 @@ Global file, created with defaults on first run:
   ],
   "modifyXpOrbCollection": false,
   "xpOrbCollectionRate": 10,
+  "huskDropsSand": false,
+  "parchedDropsSand": false,
   "creeperBlockRecovery": false,
   "creeperRecoveryAppliesToCharged": true,
   "creeperAlwaysDrop": [
@@ -183,6 +185,8 @@ does.)
   (all default `false`/vanilla-matching values): Enderman block-griefing
   tuning, entirely independent of everything Phantom-related above - see
   "Enderman tuning" below.
+- **`huskDropsSand`** / **`parchedDropsSand`** (both default `false`):
+  extra sand drop, independent of everything else - see "Sand drops" below.
 - **`creeperBlockRecovery`**, `creeperRecoveryAppliesToCharged`,
   `creeperAlwaysDrop`, and `creeperSilkTouchDrop` (default `false`/`true`
   and the two lists shown above): Creeper explosion block recovery,
@@ -523,6 +527,63 @@ so a big pile of orbs trickles in. Bedrock has no such pause. With
   numeric rate, a stack of 50 still takes 50 pickups. Only `-1` collects
   a whole stack at once.
 - `modifyXpOrbCollection` is `false` by default, which leaves vanilla alone.
+## Sand drops (Husks and Parched)
+
+Two independent switches, both `false` by default (vanilla drops only):
+
+- **`huskDropsSand`** - Husks drop extra sand.
+- **`parchedDropsSand`** - Parched drop extra sand.
+
+When a switch is on, the sand drop is calculated exactly like a vanilla
+loot table entry (the same as Husk rotten flesh or Skeleton arrows):
+
+1. **Base:** a whole number from 0 to 2, each value equally likely (1 in 3).
+2. **Looting bonus:** the game takes **one** random number between 0 and 1,
+   multiplies it by the Looting level of the weapon the killer holds, and
+   **rounds** the result to the nearest whole number. This is added to the
+   base, even when the base was 0.
+3. The result is the amount of sand dropped (0 means none). It comes on top
+   of the normal vanilla drops.
+
+The Looting bonus is *not* a separate roll per level: it is a single roll
+stretched over the level, so the end values are rarer than the middle ones
+(rounding gives 0 and the top value only half as much room):
+
+| Looting | Bonus 0 | Bonus 1 | Bonus 2 | Bonus 3 | Average bonus |
+|---------|---------|---------|---------|---------|---------------|
+| none    | 100 %   | -       | -       | -       | 0             |
+| I       | 50 %    | 50 %    | -       | -       | 0.5           |
+| II      | 25 %    | 50 %    | 25 %    | -       | 1             |
+| III     | 16.7 %  | 33.3 %  | 33.3 %  | 16.7 %  | 1.5           |
+
+Combined with the base (0 to 2), the total amount of sand is:
+
+| Looting | 0      | 1      | 2      | 3      | 4      | 5      | Average |
+|---------|--------|--------|--------|--------|--------|--------|---------|
+| none    | 33.3 % | 33.3 % | 33.3 % | -      | -      | -      | 1       |
+| I       | 16.7 % | 33.3 % | 33.3 % | 16.7 % | -      | -      | 1.5     |
+| II      | 8.3 %  | 25 %   | 33.3 % | 25 %   | 8.3 %  | -      | 2       |
+| III     | 5.6 %  | 16.7 % | 27.8 % | 27.8 % | 16.7 % | 5.6 %  | 2.5     |
+
+So Looting III can reach 5, but only about 1 kill in 18; the typical result
+is 2 or 3.
+
+Where the Looting level comes from: the item in the killer's hand, whoever
+it is (a player or a mob). A kill without a living attacker (fall damage,
+fire) has no Looting bonus, only the 0 to 2 base. The `doMobLoot` gamerule
+is respected: with it off, nothing drops. The drop does not require a
+player kill, unlike rare vanilla drops.
+## Config editor (HTML)
+
+[`tools/config-editor.html`](../tools/config-editor.html) is a stand-alone
+page for editing the config file: open it in a browser, load
+`config/smartendertomcontrol.json` (or a world's
+`smartendertomcontrol/config.json`), change the values and save (Chrome and
+Edge write straight back to the file, other browsers offer a download).
+Then run `/endertomtuner reload` in the game. It has one tab per feature,
+including the night tier and holdable block tables, hides settings whose
+master switch is off, and marks changed values with a reset button.
+
 ## Reloading config without a restart
 
 `/endertomtuner reload` (requires operator/gamemaster permission) re-reads

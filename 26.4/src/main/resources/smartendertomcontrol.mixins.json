@@ -7,6 +7,7 @@
 		"EndermanLeaveBlockGoalMixin",
 		"EndermanTakeBlockGoalMixin",
 		"ExperienceOrbPickupDelayMixin",
+		"MobSandDropMixin",
 		"MobTargetSelectorAccessor",
 		"PhantomAttackPlayerTargetGoalMixin",
 		"PhantomCanAttackInvoker",

@@ -225,6 +225,11 @@ public final class SmartEndertomConfig {
 		 */
 		public int xpOrbCollectionRate = 10;
 
+		/** Husks drop 0-2 extra sand, +1 per Looting level of the killer's weapon - see docs/GUIDE.md. */
+		public boolean huskDropsSand = false;
+		/** Parched drop 0-2 extra sand, +1 per Looting level of the killer's weapon - see docs/GUIDE.md. */
+		public boolean parchedDropsSand = false;
+
 		/** Master switch for all Creeper explosion block-recovery tuning below - see docs/GUIDE.md. */
 
 		public boolean creeperBlockRecovery = false;
@@ -345,6 +350,8 @@ public final class SmartEndertomConfig {
 			copy.holdableBlocks = new ArrayList<>(this.holdableBlocks);
 			copy.modifyXpOrbCollection = this.modifyXpOrbCollection;
 			copy.xpOrbCollectionRate = this.xpOrbCollectionRate;
+			copy.huskDropsSand = this.huskDropsSand;
+			copy.parchedDropsSand = this.parchedDropsSand;
 			copy.creeperBlockRecovery = this.creeperBlockRecovery;
 			copy.creeperRecoveryAppliesToCharged = this.creeperRecoveryAppliesToCharged;
 			copy.creeperAlwaysDrop = new ArrayList<>(this.creeperAlwaysDrop);
